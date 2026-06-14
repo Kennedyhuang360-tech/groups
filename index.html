@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>現場輪流隨機分組與配對器</title>
+    <style>
+        :root {
+            --primary-color: #4a90e2;
+            --success-color: #2ecc71;
+            --match-color: #9b59b6;
+            --background-color: #f5f7fa;
+            --card-color: #ffffff;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif, "Microsoft JhengHei";
+            background-color: var(--background-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            box-sizing: border-box;
+        }
+
+        .container {
+            background-color: var(--card-color);
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 650px;
+            text-align: center;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 25px;
+        }
+
+        .setup-section {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-bottom: 25px;
+            background: #f9fbfd;
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid #e1e8ed;
+        }
+
+        .input-group {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        label {
+            font-weight: bold;
+            color: #555;
+        }
+
+        input {
+            width: 80px;
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 16px;
+            text-align: center;
+        }
+
+        button {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background-color: #357abd;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        /* 歷史結果顯示區（顯示在上方） */
+        .history-section {
+            max-height: 200px;
+            overflow-y: auto;
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+            text-align: left;
+        }
+
+        .history-title {
+            font-weight: bold;
+            color: #495057;
+            margin-top: 0;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #dee2e6;
+            padding-bottom: 5px;
+            text-align: center;
+        }
+
+        .history-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+            gap: 8px;
+            font-size: 14px;
+        }
+
+        .history-item {
+            background: #fff;
+            padding: 6px 10px;
+            border-left: 4px solid var(--primary-color);
+            border-radius: 4px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        .action-section {
+            margin-top: 20px;
+            padding-top: 10px;
+        }
+
+        #drawBtn {
+            background-color: var(--success-color);
+            font-size: 22px;
+            padding: 20px 40px;
+            border-radius: 50px;
+            box-shadow: 0 4px 15px rgba(46, 204, 113, 0.4);
+            margin-bottom: 20px;
+            width: 100%;
+        }
+
+        #drawBtn:hover {
+            background-color: #27ae60;
+        }
+
+        #drawBtn:disabled {
+            background-color: #bdc3c7;
+            box-shadow: none;
+            cursor: not-allowed;
+            display: none; /* 抽完就隱藏 */
+        }
+
+        /* 組別配對區（最後才出現） */
+        .match-section {
+            margin-top: 25px;
+            padding: 20px;
+            background: #f6f0fa;
+            border: 2px dashed var(--match-color);
+            border-radius: 8px;
+        }
+
+        #matchBtn {
+            background-color: var(--match-color);
+            font-size: 18px;
+            padding: 12px 30px;
+            box-shadow: 0 4px 12px rgba(155, 89, 182, 0.3);
+        }
+
+        #matchBtn:hover {
+            background-color: #8e44ad;
+        }
+
+        .match-results {
+            margin-top: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .match-pair {
+            background: white;
+            padding: 10px 20px;
+            border-radius: 6px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            font-weight: bold;
+            color: #2c3e50;
+            font-size: 16px;
+        }
+
+        .vs-sign {
+            color: #e74c3c;
+            margin: 0 10px;
+            font-style: italic;
+        }
+
+        .status-text {
+            color: #7f8c8d;
+            font-size: 15px;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🎲 現場隨機分組與配對</h1>
+    
+    <div id="setupStage" class="setup-section">
+        <div class="input-group">
+            <label for="totalPeople">總人數：</label>
+            <input type="number" id="totalPeople" min="2" value="12">
+        </div>
+        <div class="input-group">
+            <label for="groupSize">一組幾個人：</label>
+            <input type="number" id="groupSize" min="1" value="3">
+        </div>
+        <button onclick="initializeDrawnPool()">確認並開始抽籤</button>
+    </div>
+
+    <div id="drawStage" class="action-section hidden">
+        
+        <div class="history-section">
+            <div class="history-title">📋 分組即時狀態</div>
+            <div id="historyList" class="history-list">
+                </div>
+        </div>
+
+        <p class="status-text" id="remainingCount">目前輪到第 1 位（還剩 -- 人）</p>
+        
+        <button id="drawBtn" onclick="drawGroup()">👉 請按我抽籤 👈</button>
+        
+        <div id="matchArea" class="match-section hidden">
+            <h3 style="color: var(--match-color); margin-top:0;">🏁 所有人分組完成！</h3>
+            <button id="matchBtn" onclick="generateGroupMatches()">🔀 開始進行組與組配對</button>
+            <div id="matchResults" class="match-results">
+                </div>
+        </div>
+        
+        <br>
+        <button onclick="resetAll()" style="background-color: #e74c3c; font-size: 13px; padding: 6px 12px; margin-top: 15px;">重新設定</button>
+    </div>
+</div>
+
+<script>
+    let groupPool = []; 
+    let totalCount = 0;
+    let currentPersonIndex = 1;
+    let uniqueGroups = []; // 紀錄總共產生了哪些組別
+
+    function initializeDrawnPool() {
+        const totalPeople = parseInt(document.getElementById('totalPeople').value);
+        const groupSize = parseInt(document.getElementById('groupSize').value);
+
+        if (isNaN(totalPeople) || totalPeople <= 0 || isNaN(groupSize) || groupSize <= 0) {
+            alert('請輸入正確的人數！');
+            return;
+        }
+        if (groupSize > totalPeople) {
+            alert('每組人數不能大於總人數！');
+            return;
+        }
+
+        groupPool = [];
+        uniqueGroups = [];
+        totalCount = totalPeople;
+        currentPersonIndex = 1;
+
+        // 清空之前的畫面
+        document.getElementById('historyList').innerHTML = '';
+        document.getElementById('matchResults').innerHTML = '';
+        document.getElementById('matchArea').classList.add('hidden');
+
+        const numberOfGroups = Math.ceil(totalPeople / groupSize);
+
+        // 建立組別名單
+        for (let i = 1; i <= numberOfGroups; i++) {
+            uniqueGroups.push(`第 ${i} 組`);
+            
+            let currentGroupSize = (i === numberOfGroups && totalPeople % groupSize !== 0) 
+                                    ? (totalPeople % groupSize) 
+                                    : groupSize;
+                                    
+            for (let j = 0; j < currentGroupSize; j++) {
+                groupPool.push(`第 ${i} 組`);
+            }
+        }
+
+        // 洗牌
+        for (let i = groupPool.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [groupPool[i], groupPool[j]] = [groupPool[j], groupPool[i]];
+        }
+
+        // 顯示第二階段
+        document.getElementById('setupStage').classList.add('hidden');
+        document.getElementById('drawStage').classList.remove('hidden');
+        
+        updateStatus();
+        document.getElementById('drawBtn').disabled = false;
+    }
+
+    function drawGroup() {
+        if (groupPool.length === 0) return;
+
+        const groupResult = groupPool.pop();
+        
+        // 建立新紀錄並「推入」上方的顯示區
+        const historyList = document.getElementById('historyList');
+        const item = document.createElement('div');
+        item.className = 'history-item';
+        item.innerHTML = `👤 第 <b>${currentPersonIndex}</b> 位：<br><span style="color:var(--primary-color)">${groupResult}</span>`;
+        historyList.appendChild(item);
+        
+        // 自動滾動到最下方
+        const historySection = document.querySelector('.history-section');
+        historySection.scrollTop = historySection.scrollHeight;
+
+        currentPersonIndex++;
+        updateStatus();
+
+        // 所有人都按完了
+        if (groupPool.length === 0) {
+            document.getElementById('drawBtn').disabled = true;
+            document.getElementById('remainingCount').innerText = "🎉 全員分組完畢！";
+            
+            // 【需求實現】顯示組別配對按鈕區
+            document.getElementById('matchArea').classList.remove('hidden');
+        }
+    }
+
+    function updateStatus() {
+        if (groupPool.length > 0) {
+            document.getElementById('remainingCount').innerText = `目前輪到第 ${currentPersonIndex} 位（還剩 ${groupPool.length} 人未分組）`;
+        }
+    }
+
+    // 新增：組與組之間的隨機配對邏輯
+    function generateGroupMatches() {
+        const matchResultsContainer = document.getElementById('matchResults');
+        matchResultsContainer.innerHTML = ''; // 清空上一次的配對
+
+        // 複製一份組別名單來做亂數配對
+        let shuffleGroups = [...uniqueGroups];
+        
+        // 再次洗牌組別
+        for (let i = shuffleGroups.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffleGroups[i], shuffleGroups[j]] = [shuffleGroups[j], shuffleGroups[i]];
+        }
+
+        // 兩兩配對輸出
+        while (shuffleGroups.length > 1) {
+            const g1 = shuffleGroups.pop();
+            const g2 = shuffleGroups.pop();
+            
+            const pairDiv = document.createElement('div');
+            pairDiv.className = 'match-pair';
+            pairDiv.innerHTML = `⚔️ <span>${g1}</span> <span class="vs-sign">VS</span> <span>${g2}</span>`;
+            matchResultsContainer.appendChild(pairDiv);
+        }
+
+        // 如果組數是奇數，會剩下一組
+        if (shuffleGroups.length === 1) {
+            const extraGroup = shuffleGroups.pop();
+            const pairDiv = document.createElement('div');
+            pairDiv.className = 'match-pair';
+            pairDiv.style.borderLeft = "4px solid #e67e22";
+            pairDiv.innerHTML = `⏳ <span>${extraGroup}</span> <span style="color:#e67e22; margin-left: 10px;">(輪空 或 擔任大魔王)</span>`;
+            matchResultsContainer.appendChild(pairDiv);
+        }
+    }
+
+    function resetAll() {
+        document.getElementById('setupStage').classList.remove('hidden');
+        document.getElementById('drawStage').classList.add('hidden');
+        document.getElementById('drawBtn').style.display = 'block';
+    }
+</script>
+
+</body>
+</html>
